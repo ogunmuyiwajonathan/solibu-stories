@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
-import { SignIn } from '@clerk/react';
+import { SignIn, GoogleOneTap } from '@clerk/react';
 import useDocumentMeta from '../hooks/useDocumentMeta';
 
 export default function SignInPage() {
@@ -62,6 +62,11 @@ export default function SignInPage() {
                 Solibu Stories
               </span>
             </div>
+
+            {/* Google One Tap only renders for signed-out visitors who are
+                already signed into a Google account. It stays a convenience
+                path — the Clerk form below remains the reliable fallback. */}
+            <GoogleOneTap signInForceRedirectUrl="/" signUpForceRedirectUrl="/" />
 
             <SignIn routing="hash" signUpUrl="/signup" />
 

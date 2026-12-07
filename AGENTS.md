@@ -16,7 +16,7 @@ This repo has **two separate auth systems** serving different user groups:
 | System | Used for | Package | Where configured |
 |--------|----------|---------|-----------------|
 | **Clerk** | Reader accounts (signin, signup, favourites, profile) | `@clerk/react`, `convex/react-clerk` | `src/main.tsx` wraps app in `ClerkProvider` |
-| **Google OAuth + email whitelist** | Admin panel (add/edit books, banners) | `@react-oauth/google`, plain `fetch` to Google tokeninfo | `convex/admin.ts` validates tokens, `convex/helpers.ts` has `ADMIN_EMAILS` list |
+| **Shared password + Convex session** | Admin panel (add/edit books, banners) | `ADMIN_PASSWORD` in server env, `api/admin-login.js` Vercel function | `convex/admin.ts:createPasswordSession` checks `ADMIN_SESSION_SECRET`, stores session in `adminSessions` |
 
 **Critical distinction:**
 - `ProtectedRoute` (`src/components/ProtectedRoute.tsx`) — uses `useAuth` from `@clerk/react`. Guards `/favourites`, `/profile`.
@@ -37,14 +37,27 @@ sign-in silently fails — no error, no toast, just a redirect back to sign-in.
 
 ## Admin Auth Flow
 
-1. `AdminLogin.tsx` → Google OAuth → gets `id_token`
-2. Calls `convex/admin.ts:loginWithGoogle` action with `id_token`
-3. Action verifies token via Google tokeninfo endpoint, checks email against `ADMIN_EMAILS` in `convex/helpers.ts`
-4. Also validates `payload.aud === process.env.GOOGLE_CLIENT_ID` (audience check — do not remove)
-5. Creates session in `adminSessions` table, returns `sessionToken`
-6. Client stores `session_token`, `email`, `picture` in localStorage
+1. `AdminLogin.tsx` posts the password to `/api/admin-login`.
+2. In production that is the Vercel function `api/admin-login.js`; in dev, a Vite
+   middleware in `vite.config.ts` serves the same route. Both read
+   `ADMIN_PASSWORD` from **server-side** env only — it is never bundled into the SPA.
+3. The shared handler (`scripts/admin-login-handler.mjs`) compares it in constant
+   time and calls the Convex mutation `admin:createPasswordSession` with
+   `ADMIN_SESSION_SECRET`.
+4. `convex/admin.ts` checks that secret against its own Convex env value, inserts
+   a 7-day session into `adminSessions`, and returns a `sessionToken`.
+5. Client stores `admin_session_token` and `admin_email` in localStorage;
+   `AdminProtectedRoute` re-checks the session against Convex on every mount.
 
-**To add an admin:** edit the `ADMIN_EMAILS` array in `convex/helpers.ts`.
+**To change the password:** set `ADMIN_PASSWORD` in Vercel env (or `.env` locally).
+No code change and no Convex change are needed.
+
+**One-time Convex setup:** `ADMIN_SESSION_SECRET` must be set in *both* Vercel env
+and Convex env (`npx convex env set ADMIN_SESSION_SECRET <value>` — or the Convex
+dashboard for production). It only changes if you want to rotate the bridge; it is
+not the admin password.
+
+Never move the password check into `src/` — anything in `src/` ships to the browser.
 
 ## Build Commands
 
@@ -140,7 +153,7 @@ that is what caused the 80dvh layout jump.
 
 Root `tsconfig.json` uses `references` to `tsconfig.app.json` (covers `src/`) and `tsconfig.node.json` (covers `vite.config.ts`). The `convex/` directory has its own `tsconfig.json` but is **not** referenced by the root.
 
-`tsc -b` resolves `convex/_generated/api.d.ts` → `convex/admin.ts` → `process.env.GOOGLE_CLIENT_ID`. This needs `"node"` in the `types` array of `tsconfig.app.json` (already configured). If you see `TS2591: Cannot find name 'process'` during build, check that `"node"` is in `tsconfig.app.json`'s `types` — do not remove the code that uses `process.env`.
+`tsc -b` resolves `convex/_generated/api.d.ts` → `convex/admin.ts` → `process.env.ADMIN_SESSION_SECRET`. This needs `"node"` in the `types` array of `tsconfig.app.json` (already configured). If you see `TS2591: Cannot find name 'process'` during build, check that `"node"` is in `tsconfig.app.json`'s `types` — do not remove the code that uses `process.env`.
 
 ## Convex Backend
 
@@ -149,8 +162,8 @@ Schema: `convex/schema.ts` — tables: `books`, `banners`, `reviews`, `favourite
 Generated code lives in `convex/_generated/` (do not edit manually).
 
 Key files:
-- `convex/admin.ts` — Google auth actions, session management
-- `convex/helpers.ts` — `requireAuth`, `requireAdmin`, `ADMIN_EMAILS`
+- `convex/admin.ts` — password session creation, `isAdmin`, `logout`
+- `convex/helpers.ts` — `requireAuth`, `requireAdmin`
 - `convex/books.ts` — book queries/mutations
 - `convex/banners.ts` — banner queries/mutations
 
@@ -164,7 +177,8 @@ Key files:
 | `VITE_CLERK_PUBLISHABLE_KEY` | Client — Clerk |
 | `CLERK_SECRET_KEY` | Server (Convex) — Clerk |
 | `CLERK_JWT_ISSUER_DOMAIN` | Server (Convex) — must be set via `npx convex env set` for production |
-| `VITE_GOOGLE_CLIENT_ID` | Client — Google OAuth, also checked server-side in `loginWithGoogle` action |
+| `ADMIN_PASSWORD` | Server only (Vercel function / Vite dev middleware) — admin login password. Never use a `VITE_` prefix. |
+| `ADMIN_SESSION_SECRET` | Server only — same value in Vercel env and Convex env; authorises session creation |
 
 ## Path Alias
 

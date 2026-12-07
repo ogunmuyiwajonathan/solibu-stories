@@ -1,59 +1,30 @@
-import { query, mutation, action, internalMutation } from "./_generated/server";
+import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { requireAdmin, ADMIN_EMAILS } from "./helpers";
-import { internal } from "./_generated/api";
+import { requireAdmin } from "./helpers";
 
-export const loginWithGoogle = action({
-  args: {
-    idToken: v.string(),
-  },
+/**
+ * Called only by the server-side login function (Vercel function / Vite dev
+ * middleware) after it has verified ADMIN_PASSWORD. The bridge secret keeps
+ * this mutation from being used directly to mint admin sessions.
+ */
+export const createPasswordSession = mutation({
+  args: { bridgeSecret: v.string() },
   handler: async (ctx, args) => {
-    const res = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${args.idToken}`
-    );
-    if (!res.ok) throw new Error("Invalid Google token");
-
-    const payload: Record<string, any> = await res.json();
-    const email: string | undefined = payload.email?.toLowerCase();
-    const picture: string | undefined = payload.picture;
-
-    if (!email || payload.email_verified !== "true" || !ADMIN_EMAILS.includes(email)) {
-      throw new Error("Not authorized - admin only");
-    }
-
-    // Do not remove this audience check: it is what stops a valid Google id_token
-    // issued for some *other* application from being replayed against this login.
-    if (payload.aud !== process.env.GOOGLE_CLIENT_ID) {
-      throw new Error("Token was not issued for this application");
+    const expected = process.env.ADMIN_SESSION_SECRET;
+    if (!expected || args.bridgeSecret !== expected) {
+      throw new Error("Invalid admin login request");
     }
 
     const sessionToken = crypto.randomUUID();
     const now = Date.now();
-    await ctx.runMutation(internal.admin._createSession, {
+    await ctx.db.insert("adminSessions", {
       session_token: sessionToken,
-      email,
+      email: "admin",
       created_at: now,
       expires_at: now + 7 * 24 * 60 * 60 * 1000,
     });
 
-    return { sessionToken, email, picture };
-  },
-});
-
-export const _createSession = internalMutation({
-  args: {
-    session_token: v.string(),
-    email: v.string(),
-    created_at: v.number(),
-    expires_at: v.number(),
-  },
-  handler: async (ctx, args) => {
-    return await ctx.db.insert("adminSessions", {
-      session_token: args.session_token,
-      email: args.email,
-      created_at: args.created_at,
-      expires_at: args.expires_at,
-    });
+    return { sessionToken, email: "admin" };
   },
 });
 

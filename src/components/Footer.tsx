@@ -30,13 +30,13 @@ export default function Footer() {
                 Get the latest stories and updates delivered to your inbox.
               </p>
             </div>
-            <div className="flex w-full md:w-auto">
+            <div className="flex w-full min-w-0 md:w-auto">
               <input
                 type="email"
                 placeholder="Enter your email"
-                className="flex-1 md:w-72 px-5 py-3.5 bg-[var(--surface-light)] border border-[var(--border-soft)] rounded-l-xl text-[var(--text-strong)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold)] focus:ring-2 focus:ring-[var(--gold)]/20 transition-all"
+                className="flex-1 min-w-0 md:w-72 px-4 sm:px-5 py-3.5 bg-[var(--surface-light)] border border-[var(--border-soft)] rounded-l-xl text-[var(--text-strong)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold)] focus:ring-2 focus:ring-[var(--gold)]/20 transition-all"
               />
-              <Link to="signin" className="px-6 py-3.5 bg-[var(--gold)] hover:bg-[var(--gold-deep)] text-[var(--color-bg)] font-semibold rounded-r-xl transition-all flex items-center gap-2">
+              <Link to="signin" className="flex-shrink-0 px-4 sm:px-6 py-3.5 bg-[var(--gold)] hover:bg-[var(--gold-deep)] text-[var(--color-bg)] font-semibold rounded-r-xl transition-all flex items-center gap-2 whitespace-nowrap">
                 Subscribe
                 <ArrowRight className="w-4 h-4" />
               </Link>

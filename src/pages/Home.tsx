@@ -336,7 +336,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="font-display text-[clamp(2rem,8vw,5rem)] sm:text-6xl md:text-7xl lg:text-8xl font-medium text-[var(--color-text)] tracking-tight leading-[1.05] max-w-4xl mx-auto"
+            className="font-display text-[clamp(2rem,8.5vw,6rem)] font-medium text-[var(--color-text)] tracking-tight leading-[1.05] max-w-4xl mx-auto"
           >
             Read your favorite
             <br />

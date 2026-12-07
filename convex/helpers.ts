@@ -1,11 +1,5 @@
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 
-/** Hardcoded admin whitelist checked by `loginWithGoogle`. */
-export const ADMIN_EMAILS = [
-  "abodunrinoluwanifemi116@gmail.com",
-  "ogunmuyiwajonathan@gmail.com",
-];
-
 export async function requireAuth(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new Error("Not authenticated");

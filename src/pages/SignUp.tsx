@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
-import { SignUp } from '@clerk/react';
+import { SignUp, GoogleOneTap } from '@clerk/react';
 import useDocumentMeta from '../hooks/useDocumentMeta';
 
 export default function SignUpPage() {
@@ -62,6 +62,9 @@ export default function SignUpPage() {
                 Solibu Stories
               </span>
             </div>
+
+            {/* Same fast path as sign-in; see the note in SignIn.tsx. */}
+            <GoogleOneTap signInForceRedirectUrl="/" signUpForceRedirectUrl="/" />
 
             <SignUp routing="hash" signInUrl="/signin" />
 

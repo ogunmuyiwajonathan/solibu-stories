@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, LogIn, Heart, User, LogOut } from 'lucide-react';
@@ -10,6 +10,7 @@ export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
+  const navRef = useRef<HTMLElement>(null);
   const { theme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -31,6 +32,28 @@ export default function Navbar() {
     setIsMobileMenuOpen(false);
   }, [location]);
 
+  // Keep the page behind the mobile menu still while it is open.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [isMobileMenuOpen]);
+
+  // Tapping anywhere outside the nav closes the menu. pointerdown fires before
+  // any link's click, so a tap on an outside link closes it without navigating
+  // through a stale overlay.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!navRef.current?.contains(event.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isMobileMenuOpen]);
+
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/library', label: 'Library' },
@@ -48,6 +71,7 @@ export default function Navbar() {
 
   return (
     <motion.nav
+      ref={navRef}
       initial={{ y: -100 }}
       animate={{ y: isVisible ? 0 : -100 }}
       transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
@@ -102,7 +126,7 @@ export default function Navbar() {
               <div className={`w-9 h-9 rounded-full ${isDarkBg ? 'bg-white/10' : 'bg-[var(--color-border)]/50'} animate-pulse`} />
             ) : isSignedIn && user ? (
               <>
-                <span className={`text-sm font-medium tracking-wide ${
+                <span className={`max-w-[120px] lg:max-w-none truncate text-sm font-medium tracking-wide ${
                   isDarkBg ? 'text-white/70' : 'text-[var(--color-muted)]'
                 }`}>
                   Hi, {user.firstName || user.username || user.primaryEmailAddress?.emailAddress || ''}
